@@ -1,0 +1,8 @@
+apache-airflow-providers-apache-spark
+apache-airflow-providers-apache-kafka
+# Uncomment if you'll use S3/EMR/etc. via Airflow operators:
+# apache-airflow-providers-amazon
+
+pandas
+requests
+boto3

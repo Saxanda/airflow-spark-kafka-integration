@@ -1,0 +1,129 @@
+# sanity check
+docker compose exec worker bash -lc '
+  spark-submit \
+    --master spark://spark-master:7077 \
+    --class com.example.MyJob \
+    /opt/shared/jars/spark-app-1.0.0-jar-with-dependencies.jar
+'
+# to rebuild
+docker compose down -v
+docker compose build --no-cache
+docker compose up -d --force-recreate
+
+docker compose down -v
+docker network create devnet || true
+docker compose up -d --build
+
+
+# restart
+docker compose down
+docker compose up -d --force-recreate
+docker compose logs -f worker
+
+
+#start process
+docker compose up -d postgres redis webserver scheduler worker triggerer flower dag-processor
+docker compose ps
+
+Make sure the external network exists:
+docker network inspect devnet >/dev/null 2>&1 || docker network create devnet
+
+docker compose exec worker bash -lc 'airflow config get-value sdk execution_api_base_url'
+# should output: http://webserver:8080/execution/
+
+docker compose exec worker bash -lc 'curl -sS http://webserver:8080/execution/health && echo'
+# should return a small JSON health response
+
+docker compose exec worker bash -lc 'airflow config get-value sdk execution_api_base_url'
+# expect: http://webserver:8080/execution/
+
+docker compose exec worker bash -lc 'curl -sS http://webserver:8080/execution/health && echo'
+# expect: {"status":"healthy"}
+
+docker compose exec worker bash -lc '
+python - <<PY
+from airflow.configuration import conf
+print("[sdk] execution_api_base_url =", conf.get("sdk", "execution_api_base_url"))
+print("[webserver] base_url =", conf.get("webserver", "base_url"))
+PY'
+
+docker compose exec worker bash -lc '
+printf "AIRFLOW__SDK__EXECUTION_API_BASE_URL=%s\n" "$AIRFLOW__SDK__EXECUTION_API_BASE_URL"
+printf "AIRFLOW__WEBSERVER__BASE_URL=%s\n" "$AIRFLOW__WEBSERVER__BASE_URL"
+'
+
+# all must show Postgres URIs (NOT sqlite)
+docker compose exec webserver  bash -lc 'airflow config get-value database sql_alchemy_conn'
+docker compose exec scheduler  bash -lc 'airflow config get-value database sql_alchemy_conn'
+docker compose exec worker     bash -lc 'airflow config get-value celery result_backend'
+
+# execution API still good
+docker compose exec worker bash -lc 'airflow config get-value sdk execution_api_base_url'
+docker compose exec worker bash -lc 'curl -sS http://webserver:8080/execution/health && echo'
+
+
+# scheduler container
+docker compose exec airflow-scheduler bash -lc 'getent hosts spark-master; nc -vz spark-master 7077 || true'
+docker compose exec airflow-scheduler bash -lc 'getent hosts kafka; nc -vz kafka 9092 || true'   # adjust service name/port
+--------------------------
+docker exec -it airflow-airflow-worker-1 env
+--------------------------
+docker exec -it spark-master bash
+----------------------
+spark-submit \
+  --class com.example.ShowRow \
+  --master spark://spark-master:7077 \
+  /opt/shared/jars/ShowRow.jar
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

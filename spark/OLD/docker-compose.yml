@@ -1,0 +1,41 @@
+version: "3.8"
+networks: { devnet: { external: true } }
+volumes: { spark_workdir: {} }
+
+services:
+  spark-master:
+    image: bitnami/spark:3.5
+    container_name: spark-master
+    networks: [devnet]
+    environment:
+      SPARK_MODE: master
+      SPARK_MASTER_HOST: spark-master
+      SPARK_NO_DAEMONIZE: "true"
+      HOME: /tmp/myuser
+      USER: myuser
+      SPARK_SUBMIT_OPTS: "-Dspark.jars.ivy=/tmp/myuser/.ivy2 -Divy.home=/tmp/myuser/.ivy2"
+    ports:
+      - "7077:7077"
+      - "8088:8080"
+    volumes:
+      - spark_workdir:/opt/spark/work-dir
+      - /home/ruslan/dockerdesktop/projects/shared:/opt/shared
+   # shared host dir
+
+  spark-worker-1:
+    image: bitnami/spark:3.5
+    container_name: spark-worker-1
+    networks: [devnet]
+    depends_on: [spark-master]
+    environment:
+      SPARK_MODE: worker
+      SPARK_MASTER_URL: spark://spark-master:7077
+      SPARK_WORKER_CORES: 2
+      SPARK_WORKER_MEMORY: 2G
+      SPARK_NO_DAEMONIZE: "true"
+    ports:
+      - "8089:8081"   # Worker UI
+    volumes:
+      - spark_workdir:/opt/spark/work-dir
+      - /home/ruslan/dockerdesktop/projects/shared:/opt/shared
+

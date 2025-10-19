@@ -1,0 +1,55 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  webserver:
+    image: apache/airflow:3.0.3
+    restart: always
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__API__SECRET_KEY: mysecretkey             # moved from [webserver] in v3
+      AIRFLOW__CORE__FERNET_KEY: GgyJ5jUehSy2zQqY958eUWW1ezEgNp4OerBy-AKuD14=
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__API__AUTH_BACKENDS: airflow.api_fastapi.auth.backend.session,airflow.api_fastapi.auth.backend.basic_auth
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./logs:/opt/airflow/logs
+      - ./entrypoint.sh:/entrypoint.sh
+    ports:
+      - "8080:8080"
+    entrypoint: /entrypoint.sh
+    command: api-server
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  scheduler:
+    image: apache/airflow:3.0.3
+    restart: always
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__API__SECRET_KEY: mysecretkey
+      AIRFLOW__CORE__FERNET_KEY: GgyJ5jUehSy2zQqY958eUWW1ezEgNp4OerBy-AKuD14=
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./logs:/opt/airflow/logs
+      - ./entrypoint.sh:/entrypoint.sh
+    entrypoint: /entrypoint.sh
+    command: scheduler
+    depends_on:
+      postgres:
+        condition: service_healthy

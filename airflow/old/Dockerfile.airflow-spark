@@ -1,0 +1,27 @@
+# Dockerfile.airflow-spark
+FROM apache/airflow:3.0.3
+
+# 1) Install system deps + Java + `ps` as root
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      curl ca-certificates openjdk-17-jre-headless tar procps \
+  && rm -rf /var/lib/apt/lists/*
+
+# 2) Install Airflow providers as *airflow* user (required by the image)
+USER airflow
+RUN pip install --no-cache-dir \
+      apache-airflow-providers-apache-spark \
+      apache-airflow-providers-apache-kafka
+
+# 3) Back to root just to drop Spark CLI into /opt, then return to airflow
+USER root
+ENV SPARK_VERSION=3.5.1 HADOOP_VERSION=3 \
+    JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+RUN curl -fsSL https://archive.apache.org/dist/spark/spark-${SPARK_VERSION}/spark-${SPARK_VERSION}-bin-hadoop${HADOOP_VERSION}.tgz \
+  | tar -xz -C /opt \
+  && ln -s /opt/spark-${SPARK_VERSION}-bin-hadoop${HADOOP_VERSION} /opt/spark
+ENV SPARK_HOME=/opt/spark
+ENV PATH="${SPARK_HOME}/bin:${PATH}"
+
+# 4) Back to airflow for runtime
+USER airflow
